@@ -1,0 +1,52 @@
+name: Lab 3 CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: "9.6.7"
+          cabal-version: "3.12.1.0"
+          cabal-update: false
+
+      - name: Download HLint and Ormolu
+        run: |
+          tools="$RUNNER_TEMP/lab3-tools"
+          mkdir -p "$tools"
+          curl -fsSL --retry 3 https://github.com/ndmitchell/hlint/releases/download/v3.8/hlint-3.8-x86_64-linux.tar.gz -o "$tools/hlint.tar.gz"
+          tar -xzf "$tools/hlint.tar.gz" -C "$tools"
+          hlint_bin=$(find "$tools" -type f -name hlint -print -quit)
+          test -n "$hlint_bin"
+
+          curl -fsSL --retry 3 https://github.com/tweag/ormolu/releases/download/0.8.0.2/ormolu-x86_64-linux.zip -o "$tools/ormolu.zip"
+          unzip -q "$tools/ormolu.zip" -d "$tools/ormolu-release"
+          ormolu_bin=$(find "$tools/ormolu-release" -type f -name ormolu -print -quit)
+          test -n "$ormolu_bin"
+
+          chmod +x "$hlint_bin" "$ormolu_bin"
+          dirname "$hlint_bin" >> "$GITHUB_PATH"
+          dirname "$ormolu_bin" >> "$GITHUB_PATH"
+
+      - name: Check formatting
+        run: ormolu --mode check src/Interpolation.hs app/Main.hs test/Main.hs
+
+      - name: Lint
+        run: hlint src app test
+
+      - name: Build and test
+        run: |
+          cabal build all --offline
+          cabal test --offline --test-show-details=direct
+
+      - name: Check streaming before EOF
+        run: python3 test/streaming.py "$(cabal list-bin exe:my_lab3)"

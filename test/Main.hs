@@ -1,6 +1,6 @@
 module Main (main) where
 
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_)
 import Interpolation
 import System.Exit (die)
 
@@ -39,7 +39,7 @@ main = do
   case finish (start Newton 4 1 (0, 0)) of
     Left _ -> pure ()
     Right _ -> die "accepted incomplete window"
-  putStrLn "All interpolation tests passed."
+  putStrLn "All interpolation tests passed"
 
 squareGrid :: Rational -> Rational -> [Point]
 squareGrid first lastX = [(x, x * x) | x <- [first, first + 1 / 2 .. lastX]]
@@ -49,4 +49,6 @@ checked = either die pure
 
 expect :: (Eq a, Show a) => String -> a -> a -> IO ()
 expect name expected actual =
-  unless (expected == actual) (die (name ++ ": expected " ++ show expected ++ ", got " ++ show actual))
+  if expected == actual
+    then pure ()
+    else die (name ++ ": expected " ++ show expected ++ ", got " ++ show actual)
